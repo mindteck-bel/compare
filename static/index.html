@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Compare — document difference review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <header class="top">
+    <div class="brand-lockup">
+      <p class="brand">Compare</p>
+      <p class="tagline">Extract, OCR, and review every difference — substantive changes called out; OCR noise labeled, never hidden.</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="upload-panel" id="upload-section" aria-labelledby="upload-heading">
+      <h1 id="upload-heading" class="sr-only">Upload two documents</h1>
+      <form id="compare-form">
+        <div class="drop-grid">
+          <label class="drop" data-side="left">
+            <input type="file" name="left" id="file-left" required
+              accept=".pdf,.docx,.epub,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff" />
+            <span class="drop-kicker">Left / baseline</span>
+            <span class="drop-title" data-label>Drop a file or browse</span>
+            <span class="drop-hint">PDF · DOCX · EPUB · TXT · images</span>
+          </label>
+          <label class="drop" data-side="right">
+            <input type="file" name="right" id="file-right" required
+              accept=".pdf,.docx,.epub,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff" />
+            <span class="drop-kicker">Right / revised</span>
+            <span class="drop-title" data-label>Drop a file or browse</span>
+            <span class="drop-hint">Same formats on both sides</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn primary" id="run-btn">Compare documents</button>
+          <p class="limit-note">Max 50&nbsp;MB per file. Scanned PDFs use Tesseract OCR at 300&nbsp;DPI.</p>
+        </div>
+      </form>
+      <div class="progress" id="progress" hidden>
+        <div class="progress-bar"><span id="progress-fill"></span></div>
+        <p id="progress-text">Extracting and comparing…</p>
+      </div>
+      <p class="error" id="error" hidden></p>
+    </section>
+
+    <section class="results" id="results" hidden>
+      <div class="results-head">
+        <div class="file-pair">
+          <span id="left-name"></span>
+          <span class="vs">vs</span>
+          <span id="right-name"></span>
+        </div>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="Difference filter">
+            <button type="button" class="seg-btn active" data-filter="all">All</button>
+            <button type="button" class="seg-btn" data-filter="substantive">Substantive</button>
+            <button type="button" class="seg-btn" data-filter="ocr">OCR-likely</button>
+          </div>
+          <div class="seg" role="group" aria-label="View mode">
+            <button type="button" class="seg-btn active" data-view="side">Side by side</button>
+            <button type="button" class="seg-btn" data-view="unified">Unified</button>
+          </div>
+          <div class="export-group">
+            <a class="btn ghost" id="export-json" href="#">JSON</a>
+            <a class="btn ghost" id="export-html" href="#">HTML report</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+      <div class="warnings" id="warnings"></div>
+
+      <div class="nav-row">
+        <button type="button" class="btn ghost" id="prev-diff">← Prev diff</button>
+        <span id="diff-pos">0 / 0</span>
+        <button type="button" class="btn ghost" id="next-diff">Next diff →</button>
+      </div>
+
+      <div class="view side" id="view-side">
+        <div class="pane">
+          <h2>Left</h2>
+          <pre class="doc" id="left-doc"></pre>
+        </div>
+        <div class="pane">
+          <h2>Right</h2>
+          <pre class="doc" id="right-doc"></pre>
+        </div>
+      </div>
+      <div class="view unified" id="view-unified" hidden>
+        <pre class="doc" id="unified-doc"></pre>
+      </div>
+
+      <div class="hunk-list-wrap">
+        <h2>Difference list</h2>
+        <ol class="hunk-list" id="hunk-list"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>OCR stack: Poppler + Tesseract 5. Does not claim zero OCR errors — uncertain matches are classified and filterable.</p>
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
