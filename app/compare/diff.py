@@ -145,9 +145,14 @@ def _prefix_offsets(tokens: list[str]) -> list[int]:
 def _maybe_split_replace(
     left: str, right: str, kind: DiffKind
 ) -> list[tuple[DiffKind, str, str]]:
+    """
+    Split replace hunks to character level so tiny mistakes are individually
+    classified (prefer catching single-glyph edits over coarse word hunks).
+    """
     if kind != DiffKind.REPLACE:
         return [(kind, left, right)]
-    if len(left) + len(right) > 200:
+    # Raise the ceiling so medium phrases still get glyph-level scrutiny.
+    if len(left) + len(right) > 800:
         return [(DiffKind.REPLACE, left, right)]
     # Character-level opcodes for tighter classification
     sm = difflib.SequenceMatcher(a=left, b=right, autojunk=False)

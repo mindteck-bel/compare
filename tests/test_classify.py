@@ -28,7 +28,18 @@ def test_trailing_bang():
 def test_substantive_amount_change():
     cls, reasons = classify_change("100 dollars", "150 dollars")
     assert cls == DiffClass.SUBSTANTIVE
-    assert "content differs" in reasons
+    assert reasons
+
+
+def test_tiny_digit_change_is_substantive():
+    cls, reasons = classify_change("100", "101")
+    assert cls == DiffClass.SUBSTANTIVE
+    assert "tiny content change" in reasons or "content differs" in reasons
+
+
+def test_tiny_typo_is_substantive():
+    cls, reasons = classify_change("cat", "car")
+    assert cls == DiffClass.SUBSTANTIVE
 
 
 def test_punctuation_only():
@@ -36,7 +47,36 @@ def test_punctuation_only():
     assert cls in {DiffClass.PUNCTUATION, DiffClass.OCR_LIKELY}
 
 
-def test_hyphenation():
+def test_comma_period_ocr_swap():
+    cls, reasons = classify_change(",", ".")
+    assert cls == DiffClass.OCR_LIKELY
+    assert any("punctuation" in r.lower() or "OCR" in r for r in reasons)
+
+
+def test_comma_vs_period_on_stem():
+    cls, reasons = classify_change("total,00", "total.00")
+    assert cls == DiffClass.OCR_LIKELY
+    assert reasons
+
+
+def test_hyphenation_line_break():
     cls, reasons = classify_change("inter-\nnational", "international")
-    # May be OCR_LIKELY via hyphenation or substantive if newlines handled differently
-    assert cls in {DiffClass.OCR_LIKELY, DiffClass.WHITESPACE, DiffClass.SUBSTANTIVE}
+    assert cls == DiffClass.OCR_LIKELY
+    assert any("hyphen" in r.lower() for r in reasons)
+
+
+def test_missing_hyphen_merge():
+    cls, reasons = classify_change("well-known", "wellknown")
+    assert cls == DiffClass.OCR_LIKELY
+    assert any("hyphen" in r.lower() or "merge" in r.lower() for r in reasons)
+
+
+def test_hyphen_vs_spaced_words():
+    cls, reasons = classify_change("well-known", "well known")
+    assert cls == DiffClass.OCR_LIKELY
+    assert any("hyphen" in r.lower() or "merge" in r.lower() for r in reasons)
+
+
+def test_space_merge_without_hyphen():
+    cls, reasons = classify_change("well known", "wellknown")
+    assert cls == DiffClass.OCR_LIKELY

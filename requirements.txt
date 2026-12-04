@@ -12,3 +12,8 @@ lxml>=5.3.0
 rapidfuzz>=3.10.0
 pytest>=8.3.0
 httpx>=0.28.0
+# Primary OCR (accuracy-first). App falls back to Tesseract if these fail to import.
+rapidocr>=3.10.0
+onnxruntime>=1.19.0
+opencv-python-headless>=4.10.0
+numpy>=1.26.0

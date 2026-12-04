@@ -33,3 +33,19 @@ def test_filter_substantive():
     result = compare_documents(left, right)
     only = filter_hunks(result.hunks, "substantive")
     assert all(h.classification == DiffClass.SUBSTANTIVE for h in only)
+
+
+def test_tiny_typo_surfaces_as_substantive():
+    left = _doc("a.txt", "The contract amount is exact.")
+    right = _doc("b.txt", "The contract amoubt is exact.")
+    result = compare_documents(left, right)
+    assert result.stats.total >= 1
+    assert any(h.classification == DiffClass.SUBSTANTIVE for h in result.hunks)
+
+
+def test_single_digit_change_not_buried():
+    left = _doc("a.txt", "Invoice 100")
+    right = _doc("b.txt", "Invoice 101")
+    result = compare_documents(left, right)
+    assert result.stats.substantive >= 1
+
