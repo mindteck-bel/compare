@@ -30,7 +30,13 @@ class PdfExtractor(Extractor):
     name = "pdf"
     extensions = (".pdf",)
 
-    def extract(self, path: Path, filename: str | None = None) -> ExtractedDocument:
+    def extract(
+        self,
+        path: Path,
+        filename: str | None = None,
+        *,
+        text_only: bool = False,
+    ) -> ExtractedDocument:
         name = filename or path.name
         warnings: list[str] = []
         blocks: list[TextBlock] = []
@@ -39,6 +45,8 @@ class PdfExtractor(Extractor):
             "ocr_pages": [],
             "native_pages": [],
             "ocr_engines": {},
+            "text_only": text_only,
+            "skipped_image_pages": [],
         }
 
         native_pages: list[str] = []
@@ -58,6 +66,15 @@ class PdfExtractor(Extractor):
         ocr_indices = [i for i, t in enumerate(native_pages) if _page_needs_ocr(t)]
 
         ocr_texts: dict[int, str] = {}
+        if ocr_indices and text_only:
+            meta["skipped_image_pages"] = [i + 1 for i in ocr_indices]
+            warnings.append(
+                f"Text-only mode: skipped OCR for {len(ocr_indices)} image/empty page(s) "
+                f"({', '.join(str(i + 1) for i in ocr_indices[:20])}"
+                f"{'…' if len(ocr_indices) > 20 else ''}). Native text only."
+            )
+            ocr_indices = []
+
         if ocr_indices:
             if len(ocr_indices) > MAX_OCR_PAGES:
                 warnings.append(
@@ -88,22 +105,29 @@ class PdfExtractor(Extractor):
         parts: list[str] = []
         for i, native in enumerate(native_pages):
             used_ocr = i in ocr_texts
+            skipped = text_only and _page_needs_ocr(native) and i not in ocr_texts
             if used_ocr:
                 text = ocr_texts[i]
             else:
                 text = collapse_soft_hyphens(normalize_newlines(native)).strip()
             text = (text or "").strip()
-            if not used_ocr:
+            if not used_ocr and not skipped:
                 meta["native_pages"].append(i + 1)
             eng = meta["ocr_engines"].get(str(i + 1))
             label = f"Page {i + 1}"
             if used_ocr:
                 label += f" (OCR:{eng})" if eng else " (OCR)"
+            elif skipped:
+                label += " (skipped image/OCR)"
             anchor = Anchor(kind="page", index=i + 1, label=label, offset=offset)
             if text:
                 blocks.append(TextBlock(text=text, anchor=anchor))
                 parts.append(text)
                 offset += len(text) + 2  # account for joining newlines
+            elif skipped:
+                warnings.append(
+                    f"Page {i + 1}: no native text (image-only); skipped in text-only mode"
+                )
             else:
                 warnings.append(f"No text extracted from page {i + 1}")
 

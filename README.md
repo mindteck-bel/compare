@@ -49,7 +49,27 @@ Differences are labeled:
 - **ocr_likely** — confusable glyphs, hyphenation joins/merges, trailing `!`/`.` / comma↔period artifacts
 - **punctuation** / **whitespace** — non-word noise (still listed in the UI)
 
-UI filters: All / Substantive / OCR-likely. Views: side-by-side and unified. Jump-to-diff + JSON/HTML export. Replace hunks are split to character level so single-glyph mistakes surface individually.
+UI filters: All / Substantive / OCR-likely. Views: side-by-side and unified. Jump-to-diff + JSON/HTML/Mistakes PDF export. Replace hunks are split to character level so single-glyph mistakes surface individually.
+
+## Text-only mode
+
+Docs often embed images. Use **Text only** in the UI (or `text_only=true` on `POST /api/compare`) to:
+
+- Skip OCR for image-only / empty PDF pages (native text only)
+- Skip standalone image uploads (no OCR)
+- Strip EPUB embedded `<img>` / SVG when extracting chapter text
+
+DOCX already uses native paragraph/table text (no image OCR).
+
+## Mistakes PDF report
+
+After a compare session, download **Mistakes PDF** (`GET /api/compare/{session_id}/export.mistakes.pdf`):
+
+- Groups differences by **page** (PDF) or **chapter/section** (DOCX/EPUB)
+- Lists classification, left/right snippets, optional misspelling-style word pairs, reasons
+- Honors the same All / Substantive / OCR-likely filter as other exports
+
+Local-only app — no cloud hosting.
 
 ## Limits
 
@@ -95,9 +115,10 @@ RapidOCR unit tests mock the engine so CI does not need model downloads. Integra
 
 - `GET /api/health`
 - `GET /api/formats`
-- `POST /api/compare` — multipart fields `left`, `right`
+- `POST /api/compare` — multipart fields `left`, `right`, optional `text_only` (`true`/`false`)
 - `GET /api/compare/{session_id}/export.json`
 - `GET /api/compare/{session_id}/export.html`
+- `GET /api/compare/{session_id}/export.mistakes.pdf` — page/section-grouped mistakes report
 
 ## Project layout
 
@@ -106,7 +127,7 @@ app/
   api/           HTTP routes
   compare/       diff + OCR-noise classification
   extractors/    PDF, DOCX, EPUB, TXT, image + shared OCR engine/postprocess
-  export/        JSON/HTML reports
+  export/        JSON/HTML + Mistakes PDF reports
 static/          Web UI
 tests/           unit + API tests + fixtures
 ```

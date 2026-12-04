@@ -15,9 +15,30 @@ class ImageExtractor(Extractor):
     name = "image"
     extensions = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")
 
-    def extract(self, path: Path, filename: str | None = None) -> ExtractedDocument:
+    def extract(
+        self,
+        path: Path,
+        filename: str | None = None,
+        *,
+        text_only: bool = False,
+    ) -> ExtractedDocument:
         name = filename or path.name
         warnings: list[str] = []
+
+        if text_only:
+            warnings.append(
+                "Text-only mode: image file skipped (no OCR). "
+                "Upload a text-bearing document or disable text-only."
+            )
+            return ExtractedDocument(
+                filename=name,
+                format=path.suffix.lower().lstrip(".") or "image",
+                text="",
+                blocks=[],
+                meta={"ocr": False, "text_only": True, "skipped": True},
+                warnings=warnings,
+            )
+
         image = Image.open(path)
         image = ImageOps.exif_transpose(image)
         if image.mode not in ("RGB", "L"):
@@ -39,6 +60,6 @@ class ImageExtractor(Extractor):
             format=path.suffix.lower().lstrip(".") or "image",
             text=text,
             blocks=[TextBlock(text=text, anchor=anchor)] if text else [],
-            meta={"ocr": True, "ocr_engine": engine, "size": image.size},
+            meta={"ocr": True, "ocr_engine": engine, "size": image.size, "text_only": False},
             warnings=warnings,
         )

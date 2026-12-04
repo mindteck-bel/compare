@@ -12,13 +12,14 @@ from app.compare.models import Anchor, ExtractedDocument, TextBlock
 from app.extractors.base import Extractor, normalize_newlines
 
 
-def _html_to_text(data: bytes) -> str:
+def _html_to_text(data: bytes, *, drop_images: bool = False) -> str:
     try:
         doc = lxml_html.fromstring(data)
     except Exception:  # noqa: BLE001
         return normalize_newlines(data.decode("utf-8", errors="ignore"))
-    # Drop scripts/styles
-    for bad in doc.xpath("//script|//style"):
+    # Drop scripts/styles; optionally strip embedded images (text-only mode)
+    drop_xpath = "//script|//style|//img|//svg|//image" if drop_images else "//script|//style"
+    for bad in doc.xpath(drop_xpath):
         bad.drop_tree()
     text = doc.text_content() or ""
     text = normalize_newlines(text)
@@ -31,7 +32,13 @@ class EpubExtractor(Extractor):
     name = "epub"
     extensions = (".epub",)
 
-    def extract(self, path: Path, filename: str | None = None) -> ExtractedDocument:
+    def extract(
+        self,
+        path: Path,
+        filename: str | None = None,
+        *,
+        text_only: bool = False,
+    ) -> ExtractedDocument:
         name = filename or path.name
         book = epub.read_epub(str(path))
         blocks: list[TextBlock] = []
@@ -54,8 +61,11 @@ class EpubExtractor(Extractor):
             ordered = [i for i in book.get_items() if i.get_type() == ITEM_DOCUMENT]
             warnings.append("Spine empty; falling back to document item order")
 
+        if text_only:
+            warnings.append("Text-only mode: EPUB embedded images/SVG skipped")
+
         for item in ordered:
-            text = _html_to_text(item.get_content())
+            text = _html_to_text(item.get_content(), drop_images=text_only)
             if not text:
                 continue
             chapter += 1
@@ -75,6 +85,6 @@ class EpubExtractor(Extractor):
             format="epub",
             text="\n\n".join(parts),
             blocks=blocks,
-            meta={"chapters": chapter},
+            meta={"chapters": chapter, "text_only": text_only},
             warnings=warnings,
         )

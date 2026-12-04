@@ -17,3 +17,4 @@ rapidocr>=3.10.0
 onnxruntime>=1.19.0
 opencv-python-headless>=4.10.0
 numpy>=1.26.0
+reportlab>=4.2.0

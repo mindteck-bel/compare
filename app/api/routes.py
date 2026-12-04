@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-import tempfile
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app.compare.diff import compare_documents, filter_hunks
 from app.config import ALLOWED_EXTENSIONS, MAX_UPLOAD_BYTES, UPLOAD_DIR
+from app.export.pdf_mistakes import build_mistakes_pdf
 from app.export.report import to_html_report, to_json_report
 from app.extractors.registry import (
     FileTooLargeError,
@@ -23,6 +23,14 @@ router = APIRouter()
 
 # In-memory session store for last compare (single-user / demo scale).
 _SESSIONS: dict[str, object] = {}
+
+
+def _parse_bool(value: str | bool | None) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
 @router.get("/health")
@@ -65,14 +73,19 @@ async def _save_upload(upload: UploadFile) -> tuple[Path, str]:
 async def compare(
     left: UploadFile = File(..., description="Left / baseline document"),
     right: UploadFile = File(..., description="Right / revised document"),
+    text_only: str = Form(
+        "false",
+        description="If true, skip OCR/image pages and embedded images; native text only",
+    ),
 ):
+    skip_images = _parse_bool(text_only)
     left_path = right_path = None
     try:
         left_path, left_name = await _save_upload(left)
         right_path, right_name = await _save_upload(right)
         try:
-            left_doc = extract_file(left_path, filename=left_name)
-            right_doc = extract_file(right_path, filename=right_name)
+            left_doc = extract_file(left_path, filename=left_name, text_only=skip_images)
+            right_doc = extract_file(right_path, filename=right_name, text_only=skip_images)
         except UnsupportedFormatError as exc:
             raise HTTPException(400, str(exc)) from exc
         except FileTooLargeError as exc:
@@ -85,6 +98,7 @@ async def compare(
         _SESSIONS[session_id] = result
         return {
             "session_id": session_id,
+            "text_only": skip_images,
             "left": left_doc.model_dump(),
             "right": right_doc.model_dump(),
             "stats": result.stats.model_dump(),
@@ -127,5 +141,25 @@ def export_html(session_id: str, filter: str = "all"):
         to_html_report(filtered),
         headers={
             "Content-Disposition": f'attachment; filename="compare-{session_id[:8]}.html"'
+        },
+    )
+
+
+@router.get("/compare/{session_id}/export.mistakes.pdf")
+def export_mistakes_pdf(session_id: str, filter: str = "all"):
+    """Download a page/section-grouped PDF of mistakes and misspelling-style pairs."""
+    result = _SESSIONS.get(session_id)
+    if result is None:
+        raise HTTPException(404, "Session not found — run compare again")
+    filtered = result.model_copy(deep=True)
+    filtered.hunks = filter_hunks(result.hunks, filter)
+    pdf_bytes = build_mistakes_pdf(filtered)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="mistakes-{session_id[:8]}.pdf"'
+            )
         },
     )
