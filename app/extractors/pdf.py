@@ -6,13 +6,13 @@ import logging
 from pathlib import Path
 
 import pdfplumber
-import pytesseract
 from pdf2image import convert_from_path
 from pypdf import PdfReader
 
 from app.compare.models import Anchor, ExtractedDocument, TextBlock
-from app.config import MAX_OCR_PAGES, NATIVE_TEXT_MIN_CHARS, OCR_DPI, OCR_LANG
+from app.config import MAX_OCR_PAGES, NATIVE_TEXT_MIN_CHARS, OCR_DPI
 from app.extractors.base import Extractor, collapse_soft_hyphens, normalize_newlines
+from app.extractors.ocr_engine import ocr_image
 
 logger = logging.getLogger(__name__)
 
@@ -26,11 +26,6 @@ def _page_needs_ocr(text: str) -> bool:
     return bad / max(len(cleaned), 1) > 0.05
 
 
-def _ocr_page_image(image) -> str:
-    config = "--oem 3 --psm 3"
-    return pytesseract.image_to_string(image, lang=OCR_LANG, config=config) or ""
-
-
 class PdfExtractor(Extractor):
     name = "pdf"
     extensions = (".pdf",)
@@ -39,7 +34,12 @@ class PdfExtractor(Extractor):
         name = filename or path.name
         warnings: list[str] = []
         blocks: list[TextBlock] = []
-        meta: dict = {"engine": "pdfplumber+pypdf", "ocr_pages": [], "native_pages": []}
+        meta: dict = {
+            "engine": "pdfplumber+pypdf",
+            "ocr_pages": [],
+            "native_pages": [],
+            "ocr_engines": {},
+        }
 
         native_pages: list[str] = []
         try:
@@ -76,8 +76,10 @@ class PdfExtractor(Extractor):
                         fmt="png",
                     )
                     if images:
-                        ocr_texts[idx] = _ocr_page_image(images[0])
+                        text, engine = ocr_image(images[0])
+                        ocr_texts[idx] = text
                         meta["ocr_pages"].append(idx + 1)
+                        meta["ocr_engines"][str(idx + 1)] = engine
             except Exception as exc:  # noqa: BLE001
                 warnings.append(f"OCR failed: {exc}")
                 logger.exception("OCR failed for %s", path)
@@ -86,11 +88,17 @@ class PdfExtractor(Extractor):
         parts: list[str] = []
         for i, native in enumerate(native_pages):
             used_ocr = i in ocr_texts
-            text = ocr_texts.get(i, native) if used_ocr else native
-            text = collapse_soft_hyphens(normalize_newlines(text)).strip()
+            if used_ocr:
+                text = ocr_texts[i]
+            else:
+                text = collapse_soft_hyphens(normalize_newlines(native)).strip()
+            text = (text or "").strip()
             if not used_ocr:
                 meta["native_pages"].append(i + 1)
-            label = f"Page {i + 1}" + (" (OCR)" if used_ocr else "")
+            eng = meta["ocr_engines"].get(str(i + 1))
+            label = f"Page {i + 1}"
+            if used_ocr:
+                label += f" (OCR:{eng})" if eng else " (OCR)"
             anchor = Anchor(kind="page", index=i + 1, label=label, offset=offset)
             if text:
                 blocks.append(TextBlock(text=text, anchor=anchor))
@@ -101,9 +109,11 @@ class PdfExtractor(Extractor):
 
         full = "\n\n".join(parts)
         if meta["ocr_pages"]:
+            engines_used = sorted(set(meta["ocr_engines"].values()))
             warnings.append(
-                f"OCR applied to pages: {', '.join(map(str, meta['ocr_pages']))}. "
-                "Residual OCR uncertainty is classified in the diff UI."
+                f"OCR applied to pages: {', '.join(map(str, meta['ocr_pages']))}"
+                + (f" via {', '.join(engines_used)}" if engines_used else "")
+                + ". Residual OCR uncertainty is classified in the diff UI."
             )
 
         return ExtractedDocument(

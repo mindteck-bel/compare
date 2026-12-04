@@ -28,6 +28,6 @@ def normalize_newlines(text: str) -> str:
 
 def collapse_soft_hyphens(text: str) -> str:
     """Join hyphenated line-breaks common in PDFs/OCR without removing real hyphens."""
-    import re
+    from app.extractors.ocr_postprocess import join_line_end_hyphens
 
-    return re.sub(r"(\w)-\n(\w)", r"\1\2", text)
+    return join_line_end_hyphens(text)
