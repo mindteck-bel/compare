@@ -1,0 +1,2 @@
+Invoice total is 150 dollars.
+Ship to Building 01 on Main Street
