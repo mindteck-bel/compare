@@ -14,13 +14,21 @@ class DocxExtractor(Extractor):
     name = "docx"
     extensions = (".docx",)
 
-    def extract(self, path: Path, filename: str | None = None) -> ExtractedDocument:
+    def extract(
+        self,
+        path: Path,
+        filename: str | None = None,
+        *,
+        text_only: bool = False,
+    ) -> ExtractedDocument:
         name = filename or path.name
         doc = Document(str(path))
         blocks: list[TextBlock] = []
         parts: list[str] = []
         offset = 0
         para_idx = 0
+        # DOCX already extracts native paragraph/table text only (no image OCR).
+        _ = text_only
 
         for para in doc.paragraphs:
             text = normalize_newlines(para.text or "").strip()
@@ -64,6 +72,6 @@ class DocxExtractor(Extractor):
             format="docx",
             text="\n\n".join(parts),
             blocks=blocks,
-            meta={"paragraphs": para_idx, "tables": table_n},
+            meta={"paragraphs": para_idx, "tables": table_n, "text_only": text_only},
             warnings=[],
         )

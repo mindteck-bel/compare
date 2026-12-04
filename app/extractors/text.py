@@ -12,7 +12,13 @@ class TextExtractor(Extractor):
     name = "text"
     extensions = (".txt",)
 
-    def extract(self, path: Path, filename: str | None = None) -> ExtractedDocument:
+    def extract(
+        self,
+        path: Path,
+        filename: str | None = None,
+        *,
+        text_only: bool = False,
+    ) -> ExtractedDocument:
         name = filename or path.name
         raw = path.read_bytes()
         for enc in ("utf-8", "utf-16", "latin-1"):
@@ -31,6 +37,6 @@ class TextExtractor(Extractor):
             format="txt",
             text=text,
             blocks=[TextBlock(text=text, anchor=anchor)] if text else [],
-            meta={"encoding_guess": "auto"},
+            meta={"encoding_guess": "auto", "text_only": text_only},
             warnings=[],
         )

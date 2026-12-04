@@ -18,7 +18,13 @@ class Extractor(ABC):
         return path.suffix.lower() in self.extensions
 
     @abstractmethod
-    def extract(self, path: Path, filename: str | None = None) -> ExtractedDocument:
+    def extract(
+        self,
+        path: Path,
+        filename: str | None = None,
+        *,
+        text_only: bool = False,
+    ) -> ExtractedDocument:
         raise NotImplementedError
 
 

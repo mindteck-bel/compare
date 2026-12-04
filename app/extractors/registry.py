@@ -48,7 +48,12 @@ def list_formats() -> list[dict]:
     return rows
 
 
-def extract_file(path: Path, filename: str | None = None) -> ExtractedDocument:
+def extract_file(
+    path: Path,
+    filename: str | None = None,
+    *,
+    text_only: bool = False,
+) -> ExtractedDocument:
     name = filename or path.name
     suffix = Path(name).suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
@@ -62,5 +67,5 @@ def extract_file(path: Path, filename: str | None = None) -> ExtractedDocument:
         )
     for extractor in _EXTRACTORS:
         if extractor.supports(Path(name)):
-            return extractor.extract(path, filename=name)
+            return extractor.extract(path, filename=name, text_only=text_only)
     raise UnsupportedFormatError(f"No extractor for '{suffix}'")

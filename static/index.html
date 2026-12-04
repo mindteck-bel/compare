@@ -39,8 +39,12 @@
           </label>
         </div>
         <div class="actions">
+          <label class="toggle-opt" for="text-only">
+            <input type="checkbox" id="text-only" name="text_only" />
+            <span>Text only — skip images &amp; OCR (native text pages/sections only)</span>
+          </label>
           <button type="submit" class="btn primary" id="run-btn">Compare documents</button>
-          <p class="limit-note">Max 50&nbsp;MB per file. Scanned PDFs use Tesseract OCR at 300&nbsp;DPI.</p>
+          <p class="limit-note">Max 50&nbsp;MB per file. OCR: RapidOCR (primary) / Tesseract fallback @ 300&nbsp;DPI unless text-only.</p>
         </div>
       </form>
       <div class="progress" id="progress" hidden>
@@ -70,6 +74,7 @@
           <div class="export-group">
             <a class="btn ghost" id="export-json" href="#">JSON</a>
             <a class="btn ghost" id="export-html" href="#">HTML report</a>
+            <a class="btn ghost" id="export-mistakes-pdf" href="#">Mistakes PDF</a>
           </div>
         </div>
       </div>
@@ -105,7 +110,7 @@
   </main>
 
   <footer class="foot">
-    <p>OCR stack: Poppler + Tesseract 5. Does not claim zero OCR errors — uncertain matches are classified and filterable.</p>
+    <p>OCR stack: Poppler + RapidOCR (primary) / Tesseract fallback. Does not claim zero OCR errors — uncertain matches are classified and filterable. Local-only — no cloud hosting.</p>
   </footer>
   <script src="/static/app.js"></script>
 </body>

@@ -251,6 +251,8 @@
     const body = new FormData();
     body.append("left", left);
     body.append("right", right);
+    const textOnly = document.getElementById("text-only").checked;
+    body.append("text_only", textOnly ? "true" : "false");
 
     progress.hidden = false;
     runBtn.disabled = true;
@@ -273,10 +275,7 @@
       renderSideBySide(state.unified);
       renderUnified(state.unified);
       applyFilterVisibility();
-      document.getElementById("export-json").href =
-        `/api/compare/${state.sessionId}/export.json?filter=${state.filter}`;
-      document.getElementById("export-html").href =
-        `/api/compare/${state.sessionId}/export.html?filter=${state.filter}`;
+      syncExportLinks();
       results.hidden = false;
       results.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
@@ -293,15 +292,21 @@
       document.querySelectorAll("[data-filter]").forEach((b) => {
         b.classList.toggle("active", b === btn);
       });
-      if (state.sessionId) {
-        document.getElementById("export-json").href =
-          `/api/compare/${state.sessionId}/export.json?filter=${state.filter}`;
-        document.getElementById("export-html").href =
-          `/api/compare/${state.sessionId}/export.html?filter=${state.filter}`;
-      }
+      syncExportLinks();
       applyFilterVisibility();
     });
   });
+
+  function syncExportLinks() {
+    if (!state.sessionId) return;
+    const q = `filter=${encodeURIComponent(state.filter)}`;
+    document.getElementById("export-json").href =
+      `/api/compare/${state.sessionId}/export.json?${q}`;
+    document.getElementById("export-html").href =
+      `/api/compare/${state.sessionId}/export.html?${q}`;
+    document.getElementById("export-mistakes-pdf").href =
+      `/api/compare/${state.sessionId}/export.mistakes.pdf?${q}`;
+  }
 
   document.querySelectorAll("[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => setView(btn.dataset.view));
