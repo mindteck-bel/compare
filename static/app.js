@@ -306,6 +306,11 @@
       `/api/compare/${state.sessionId}/export.html?${q}`;
     document.getElementById("export-mistakes-pdf").href =
       `/api/compare/${state.sessionId}/export.mistakes.pdf?${q}`;
+    // Annotated copies honor All / Substantive / OCR-likely filter (same query).
+    document.getElementById("export-annotated-left").href =
+      `/api/compare/${state.sessionId}/annotated/left?${q}`;
+    document.getElementById("export-annotated-right").href =
+      `/api/compare/${state.sessionId}/annotated/right?${q}`;
   }
 
   document.querySelectorAll("[data-view]").forEach((btn) => {

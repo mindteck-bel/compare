@@ -49,7 +49,7 @@ Differences are labeled:
 - **ocr_likely** — confusable glyphs, hyphenation joins/merges, trailing `!`/`.` / comma↔period artifacts
 - **punctuation** / **whitespace** — non-word noise (still listed in the UI)
 
-UI filters: All / Substantive / OCR-likely. Views: side-by-side and unified. Jump-to-diff + JSON/HTML/Mistakes PDF export. Replace hunks are split to character level so single-glyph mistakes surface individually.
+UI filters: All / Substantive / OCR-likely. Views: side-by-side and unified. Jump-to-diff + JSON/HTML/Mistakes PDF + annotated PDF copies. Replace hunks are split to character level so single-glyph mistakes surface individually.
 
 ## Text-only mode
 
@@ -70,6 +70,17 @@ After a compare session, download **Mistakes PDF** (`GET /api/compare/{session_i
 - Honors the same All / Substantive / OCR-likely filter as other exports
 
 Local-only app — no cloud hosting.
+
+## Annotated document copies
+
+After compare, download **Annotated left** / **Annotated right** — highlighted *copies* of both uploads so you can review diffs on each file later.
+
+- **PDF (v1):** PyMuPDF highlights deletions (left) / insertions (right) / changes; sticky notes when the text layer cannot be matched (common on scans). Page-aware via diff anchors.
+- **Originals are never overwritten** — annotation runs on in-memory copies kept for the session.
+- **Filter:** same All / Substantive / OCR-likely control as other exports (`?filter=`).
+- **DOCX:** not annotated yet (API returns `501` with a follow-up note). Use Mistakes PDF / HTML meanwhile.
+
+API: `GET /api/compare/{session_id}/annotated/{left|right}?filter=all|substantive|ocr`
 
 ## Limits
 
@@ -119,6 +130,7 @@ RapidOCR unit tests mock the engine so CI does not need model downloads. Integra
 - `GET /api/compare/{session_id}/export.json`
 - `GET /api/compare/{session_id}/export.html`
 - `GET /api/compare/{session_id}/export.mistakes.pdf` — page/section-grouped mistakes report
+- `GET /api/compare/{session_id}/annotated/{left|right}` — annotated PDF *copies* (filter query supported)
 
 ## Project layout
 
@@ -127,7 +139,7 @@ app/
   api/           HTTP routes
   compare/       diff + OCR-noise classification
   extractors/    PDF, DOCX, EPUB, TXT, image + shared OCR engine/postprocess
-  export/        JSON/HTML + Mistakes PDF reports
+  export/        JSON/HTML + Mistakes PDF + annotated PDF copies
 static/          Web UI
 tests/           unit + API tests + fixtures
 ```
