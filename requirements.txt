@@ -12,7 +12,9 @@ lxml>=5.3.0
 rapidfuzz>=3.10.0
 pytest>=8.3.0
 httpx>=0.28.0
-# Primary OCR (accuracy-first). App falls back to Tesseract if these fail to import.
+# Primary OCR: LiteParse + OCRia-nano-1 (pull models separately; see README).
+# Falls back to RapidOCR then Tesseract if LiteParse/OCRia missing or fails.
+liteparse>=2.22.0
 rapidocr>=3.10.0
 onnxruntime>=1.19.0
 opencv-python-headless>=4.10.0
